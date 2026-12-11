@@ -737,7 +737,7 @@ bench-report-etcd:
 	@bench/report.py --datastore etcd --require-datastore etcd
 
 # The occupied-cluster table: one 10-minute load window per distro (50 pinned
-# pause pods), no idle window — roughly 3h30 for all seven, on top of the same
+# pause pods), no idle window — roughly 4h for all eight, on top of the same
 # provisioning as bench-suite. Tables: bench/report.py --load.
 .PHONY: bench-load-suite
 bench-load-suite: need-versions

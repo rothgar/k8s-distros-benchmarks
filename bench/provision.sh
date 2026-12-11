@@ -172,6 +172,27 @@ apply_node_exporter() { # distro
   die "$d: node-exporter never became ready after 240s — nothing to measure"
 }
 
+# What the distro itself runs: every pod outside the harness's own namespace,
+# counted once the cluster has settled enough to schedule the canary and before
+# the window opens. bench-monitoring is left out because the exporter is the
+# harness's, not the distro's, and on kinc it is not a pod at all.
+record_system_pods() { # distro
+  local d="$1" json
+  json="$(run_kubectl "$d" 'get pods -A -o json' 2>/dev/null | jq -c '
+    [.items[] | select(.metadata.namespace != "bench-monitoring")
+              | select(.metadata.name != "bench-cni-canary")] as $p
+    | {total: ($p | length),
+       running: ([$p[] | select(.status.phase == "Running")] | length),
+       containers: ([$p[] | .spec.containers | length] | add // 0),
+       by_namespace: ($p | group_by(.metadata.namespace)
+                         | map({key: .[0].metadata.namespace, value: length}) | from_entries)}' 2>/dev/null)" || true
+  if [ -z "$json" ]; then
+    warn "$d: could not count the distro's own pods"; return 0
+  fi
+  record_meta "$d" "$(jq -n --argjson s "$json" '{system_pods:$s}')"
+  log "$d: runs $(jq -r '.total' <<<"$json") pods of its own ($(jq -r '.by_namespace | to_entries | map("\(.key) \(.value)") | join(", ")' <<<"$json"))"
+}
+
 publish_target() { # distro — the Prometheus file_sd entry for this VM
   local d="$1" target
   target="${PROM_TARGET_HOST}:$(distro_port "$d" node)"
@@ -207,8 +228,12 @@ phase_ready_check || die "$DISTRO: never reached Ready"
 
 record_datastore "$DISTRO"
 record_variant "$DISTRO"
-apply_node_exporter "$DISTRO"
+# A distro whose kubelet cannot see the VM (kinc: the node is a container)
+# starts the same exporter image on the VM itself instead.
+if declare -F distro_node_exporter >/dev/null 2>&1; then distro_node_exporter
+else apply_node_exporter "$DISTRO"; fi
 cni_canary "$DISTRO"   # before the marker: the window must not contain the canary
+record_system_pods "$DISTRO"
 publish_target "$DISTRO"
 mark_ready "$DISTRO"
 log "$DISTRO: provisioned in $(dur "$SECONDS")"

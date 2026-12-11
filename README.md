@@ -127,6 +127,7 @@ v1.15.0 is released.
 | `rke2` | official script | Ubuntu 24.04 |
 | `canonical` | `snap install k8s --channel=…` | Ubuntu 24.04 |
 | `kairos` | live ISO → `kairos-agent manual-install`, k3s bundled | Hadron (Kairos' musl+systemd base since v4.4.0) |
+| `kinc` | `tools/ci-prepare-host.sh` + `tools/deploy.sh`, rootless Podman (kubeadm, CRI-O and Antrea inside the node container) | Ubuntu 24.04 |
 | `kubesolo` | official script (`get.kubesolo.io`); single node only, so it has its own table | Ubuntu 24.04 |
 
 ## Caveats

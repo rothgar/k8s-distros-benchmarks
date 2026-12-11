@@ -3,7 +3,7 @@
 # run.sh — the whole comparison: images up, distros provisioned, each left idle
 # for the measured window, metrics collected, report printed.
 #
-#   bench/run.sh                            # all seven, 10m settle + 60m idle (~9-10h)
+#   bench/run.sh                            # all eight, 10m settle + 60m idle (~10-11h)
 #   bench/run.sh --distros=kubeadm,talos    # a slice
 #   bench/run.sh --quick                    # 5m settle + 15m idle, to prove the plumbing
 #   bench/run.sh --idle=30 --settle=5       # explicit window lengths, in minutes
