@@ -96,6 +96,56 @@ KubeSolo v1.3.2, one run each, installed with `get.kubesolo.io` on its defaults 
 kubectl, which it does not ship).
 kubeadm and k3s rows are the ones from the tables above.
 
+## kinc (measured on a different host)
+
+- **At idle kinc uses 22% more memory than kubeadm** (about 190 MiB) and 24% more
+  disk space. Its CPU is 0.3 points higher.
+- **Under load the two are level** on memory and CPU, and all 49 pods were Ready
+  in 6 s, against kubeadm's 15 s on this host.
+
+These rows come from a different host than the tables above: an 8-thread Fedora
+workstation in normal use. kubeadm was re-measured on it beside kinc, and the
+percentages are against that kubeadm. A run on the same host as the other tables
+should replace them. kubeadm's 15 s to all Ready is a quirk of this host; the load
+table above has 6 s.
+
+Idle, 2 vCPU / 4 GB, each on its defaults:
+
+| distro | kubernetes | datastore | Memory | CPU | Disk I/O | Network | Disk used |
+|---|---|---|---|---|---|---|---|
+| kubeadm | v1.37.4 | etcd | 🏆 **855.0 MiB** | 🏆 **2.04%** | 147.4 MiB | 3.4 MiB | 🏆 **3.86 GiB** |
+| kinc | v1.37.4 | etcd | 1.02 GiB (+22%) | 2.33% (+14%) | 🏆 **124.2 MiB** (−16%) | 🏆 **3.0 MiB** (−12%) | 4.77 GiB (+24%) |
+
+Under load, 2 vCPU / 4 GB:
+
+| distro | kubernetes | datastore | Memory | CPU | Disk I/O | Network | Disk used | Load avg | All Ready | p95 pod-ready | Pods |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| kubeadm | v1.37.4 | etcd | 1.22 GiB | 4.77% | 🏆 **62.5 MiB** | 2.1 MiB | 🏆 **3.88 GiB** | 0.26 | 15.0 s | 12.0 s | 49 |
+| kinc | v1.37.4 | etcd | 🏆 **1.20 GiB** (−2%) | 🏆 **4.46%** (−6%) | 65.0 MiB (+4%) | 🏆 **1.5 MiB** (−29%) | 4.79 GiB (+23%) | 🏆 **0.24** (−8%) | 🏆 **6.0 s** (−60%) | 🏆 **1.0 s** (−92%) | 49 |
+
+Pods each distro runs itself, outside the harness's own monitoring pod and CNI
+canary, counted once the node is Ready (same host, one count each):
+
+| distro | pods | running | namespaces |
+|---|---|---|---|
+| kubesolo | 1 | 1 | kube-system 1 |
+| k0s | 4 | 4 | kube-system 4 |
+| talos | 7 | 7 | kube-system 7 |
+| canonical | 7 | 3 | kube-system 7 |
+| kubeadm | 8 | 8 | kube-system 7, kube-flannel 1 |
+| k3s | 8 | 3 | kube-system 8 |
+| kairos | 8 | 3 | kube-system 8 |
+| kinc | 10 | 10 | kube-system 9, local-path-storage 1 |
+| rke2 | 22 | 12 | kube-system 22 |
+
+Pods that aren't running are mostly finished one-off install jobs.
+
+kinc v1.37.4-2, one run each, installed with kinc's own
+`tools/ci-prepare-host.sh` and `tools/deploy.sh` on its defaults. Under load the
+nodes report different `pause:3.10.2` digests, but the bytes are the same: kubeadm's
+containerd reports the multi-arch index and kinc's CRI-O reports the amd64 manifest
+inside it.
+
 ## Pre-release: Talos v1.15.0-beta.1
 
 - **No clear change at idle**: memory is slightly lower, and CPU moved by about half a
@@ -127,6 +177,7 @@ v1.15.0 is released.
 | `rke2` | official script | Ubuntu 24.04 |
 | `canonical` | `snap install k8s --channel=…` | Ubuntu 24.04 |
 | `kairos` | live ISO → `kairos-agent manual-install`, k3s bundled | Hadron (Kairos' musl+systemd base since v4.4.0) |
+| `kinc` | `tools/ci-prepare-host.sh` + `tools/deploy.sh`, rootless Podman (kubeadm, CRI-O and Antrea inside the node container) | Ubuntu 24.04 |
 | `kubesolo` | official script (`get.kubesolo.io`); single node only, so it has its own table | Ubuntu 24.04 |
 
 ## Caveats

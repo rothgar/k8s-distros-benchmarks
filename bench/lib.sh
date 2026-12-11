@@ -26,7 +26,7 @@ ENV_FILE="$ROOT_DIR/versions.env"
 
 # The distros under test. Order matters: it is each distro's offset into the
 # port blocks below, so any number of VMs can run side by side.
-DISTROS=(kubeadm k3s k0s rke2 canonical talos kairos)
+DISTROS=(kubeadm k3s k0s rke2 canonical talos kairos kinc)
 # Single-node-only distros: measured the same way but never part of the main
 # suite or its tables (no second server, no etcd, no scheduler). Run them by
 # name: bench/run.sh --distros=kubesolo. Ports follow on after DISTROS.
@@ -209,7 +209,7 @@ valid_distro() { distro_index "$1" >/dev/null; }
 # Ubuntu is the common base, as in the blog, except where the distro IS the OS.
 distro_os() {
   case "$1" in
-    kubeadm|k3s|k0s|rke2|canonical|kubesolo) printf 'ubuntu' ;;
+    kubeadm|k3s|k0s|rke2|canonical|kinc|kubesolo) printf 'ubuntu' ;;
     talos|kairos) printf '%s' "$1" ;;
     *) return 1 ;;
   esac
@@ -371,9 +371,10 @@ run_kubectl() { # distro "kubectl args as one string" [stdin-file]
 #   kairos    bundled k3s on SQLite; etcd mode adds the harness's standalone etcd
 #   k3s       always the harness's standalone etcd, never --cluster-init
 #   kubesolo  Kine on SQLite, always: it has no etcd to switch to
+#   kinc      kubeadm inside the node container: etcd as a static pod, as kubeadm
 datastore_expect() {
   case "$1:$DATASTORE" in
-    kubeadm:*)                            printf 'etcd (static pod)' ;;
+    kubeadm:*|kinc:*)                     printf 'etcd (static pod)' ;;
     talos:*)                              printf 'etcd (appliance service)' ;;
     k3s:*|rke2:*|canonical:*|kairos:etcd) printf 'etcd' ;;
     k0s:etcd)                             printf 'etcd (k0s-managed)' ;;

@@ -71,7 +71,7 @@ fi
 free_gb="$(df -BG --output=avail "$lab_dir" 2>/dev/null | tail -1 | tr -dc '0-9')"
 if [ -n "$free_gb" ]; then
   # 1.5 GB of golden images + ~6 GB for the fattest VM disk + room for the rest of
-  # the seven to be measured without failing mid-window.
+  # the eight to be measured without failing mid-window.
   if [ "$free_gb" -ge 30 ]; then
     printf '  ok      %-16s %s\n' "free disk" "${free_gb} GB at $lab_dir"
   else

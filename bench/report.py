@@ -62,7 +62,7 @@ LOAD_BLOCK_KEYS = LATENCY_KEYS + ("pods",)
 # The table being rendered; main() switches it to LOAD_METRICS for --load.
 METRICS = IDLE_METRICS
 
-ORDER = ["kubeadm", "talos", "k3s", "k0s", "kairos", "rke2", "canonical", "kubesolo"]
+ORDER = ["kubeadm", "talos", "k3s", "k0s", "kairos", "rke2", "canonical", "kinc", "kubesolo"]
 # Single-node-only distros: left out of every table unless --distros names them.
 SOLO = {"kubesolo"}
 
@@ -230,6 +230,7 @@ def aggregate(runs: list[dict]) -> dict:
         "kernel": runs[0].get("kernel") or "—",
         "cni": _cni_status(runs),
         "load": (runs[0].get("load") or {}),
+        "system_pods": runs[0].get("system_pods"),
         "cpus": (runs[0].get("vm") or {}).get("cpus"),
         "memory_mb": (runs[0].get("vm") or {}).get("memory_mb"),
         "window_min": (runs[0].get("window") or {}).get("minutes"),
@@ -311,6 +312,11 @@ def footer_notes(rows: dict[str, dict], baseline: str, base: dict | None,
         counts[r["datastore"]] += 1
     summary = " · ".join(f"{k} ×{v}" for k, v in sorted(counts.items()))
     lines.append(f"datastores observed: {summary}")
+    # Not ranked: a count of what each distro chose to run, which explains its
+    # numbers rather than being one of them.
+    pods = [f"{row_label(r)} {r['system_pods']['total']}" for r in rows.values() if r.get("system_pods")]
+    if pods:
+        lines.append("system pods (the distro's own, outside the window): " + " · ".join(pods))
     sqlite_distros = sorted({row_label(r) for r in rows.values() if r["datastore"].startswith("sqlite")})
     if sqlite_distros:
         lines.append(f"  the {', '.join(sqlite_distros)} row(s) run that distro's own default backend, which the "

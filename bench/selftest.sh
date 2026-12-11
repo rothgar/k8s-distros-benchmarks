@@ -140,6 +140,11 @@ for DATASTORE in default etcd; do
   [ "$(datastore_kind "$(datastore_expect kubesolo)")" = sqlite ] \
     || die "selftest: KubeSolo has no etcd to switch to — it must expect SQLite in every mode"
 done
+for DATASTORE in default etcd; do
+  [ "$(datastore_expect kinc)" = "etcd (static pod)" ] \
+    || die "selftest: kinc runs kubeadm's stacked etcd in every mode"
+done
+[ "$(distro_os kinc)" = ubuntu ] || die "selftest: kinc runs on the shared Ubuntu base"
 valid_distro kubesolo || die "selftest: kubesolo must be a valid distro for --distros"
 case " ${DISTROS[*]} " in *" kubesolo "*) die "selftest: kubesolo must stay out of the main suite" ;; esac
 [ "$(distro_port kubesolo ssh)" != "$(distro_port kairos ssh)" ] || die "selftest: kubesolo needs its own ports"

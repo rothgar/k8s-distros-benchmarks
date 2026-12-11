@@ -170,7 +170,9 @@ jq -n \
      observers: {
        prometheus_as_run: $prometheus,
        grafana_as_run: $grafana,
-       node_exporter_as_run: $exporter
+       node_exporter_as_run: $exporter,
+       # "pod" everywhere but kinc, whose kubelet cannot see the VM
+       node_exporter_placement: ($M.node_exporter_placement // "pod")
      },
      continuity: {
        up_coverage: $m.scrape_coverage,
@@ -183,6 +185,8 @@ jq -n \
      },
      # did an ordinary (non-hostNetwork) pod reach Ready? — the provision.sh canary
      cni: ($M.cni_canary // "unknown"),
+     # pods the distro runs itself, counted before the window (provision.sh)
+     system_pods: ($M.system_pods // null),
      vm: ({memory_mb: $M.memory_mb, cpus: $M.cpus, boot: $M.boot}
           # Talos only: what the node booted with, which the variant label is built from
           + (if $M.talos_dashboard != null then {talos: {
@@ -192,6 +196,9 @@ jq -n \
                version_requested: ($M.talos_version_used // null),
                installer_image: ($M.installer_image // null),
                extra_kernel_args: ($M.talos_extra_kernel_args // null)
+             }} else {} end)
+          + (if $M.kinc_image != null then {kinc: {
+               image: $M.kinc_image, image_digest: ($M.kinc_image_digest // null)
              }} else {} end)),
      datastore: {
        label: ($M.datastore_label // "unknown"),
@@ -223,6 +230,7 @@ jq -n \
          rke2: .RKE2_VERSION.value,
          canonical: .CANONICAL_K8S_CHANNEL.value,
          kairos: .KAIROS_VERSION.value,
+         kinc: .KINC_VERSION.value,
          ubuntu: .UBUNTU_IMAGE_VERSION.value,
          node_exporter: .NODE_EXPORTER_VERSION.value
        })

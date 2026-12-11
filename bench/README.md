@@ -29,6 +29,13 @@ node rebooted and `collect.sh` refuses to average across two boots
 (`BENCH_ALLOW_REBOOTED_WINDOW=1` overrides); `up` coverage below 95% warns
 sequentially and is fatal under `--parallel` (`BENCH_ALLOW_BLIND_WINDOW=1`).
 
+Each run also counts the pods the distro runs itself, once it is Ready and before
+the window. The harness's own `bench-monitoring` namespace and its CNI canary pod
+are left out. The count is saved in the row's meta as `system_pods` (total, running,
+containers, and by namespace), and `report.py` prints it under the table. It is a
+fact about the row, not a metric: a distro that ships storage or a heavier CNI
+carries more pods, and the memory column should be read with that in mind.
+
 **Inclusion rule (the blog's):** only distros that can grow into a real cluster —
 control plane and etcd on the node, workers possible. KinD, minikube and
 sqlite-only k3s are out.
@@ -42,6 +49,7 @@ sqlite-only k3s are out.
 | `rke2` | Ubuntu 24.04 | `INSTALL_RKE2_VERSION` | etcd, its own process (`/var/lib/rancher/rke2/server/db/etcd`) — what a flagless `rke2 server` gives you | unchanged (`cluster-init` would swap in *embedded* etcd: a different thing under test) |
 | `canonical` | Ubuntu 24.04 | `k8s` snap, `<minor>/stable` | etcd (`k8s-dqlite` was removed in 1.36) | unchanged |
 | `kairos` | **Hadron** (Kairos' musl+systemd base; the only amd64 ISO since v4.4.0) + bundled k3s | fixed by the ISO chosen at resolve time | **SQLite behind Kine** | the same `bench-etcd.service` against the bundled k3s; `/etc/k0s/k0s.yaml` where the image bundles k0s |
+| `kinc` | Ubuntu 24.04, rootless Podman | `ghcr.io/t0masd/kinc:<KINC_VERSION>` (kubeadm + CRI-O inside one node container) | etcd, stacked static pod inside the node container | unchanged |
 
 `kubesolo` is measured separately (`SOLO_DISTROS` in `bench/lib.sh`): it is built for
 one node only, with no scheduler (a webhook sets the node name), no etcd (Kine on
@@ -123,7 +131,7 @@ Same VMs, same observers, same queries; only the window changes. Each leg settle
 applies a crowd of bare pods, and measures ten minutes with the cluster occupied:
 
 ```bash
-make bench-load-suite              # all seven, ~3.5h
+make bench-load-suite              # all eight, ~4h
 bench/run.sh --distros=k3s --load  # idle window AND a load window
 bench/report.py --load             # the table
 ```
@@ -199,8 +207,9 @@ the way: `microos-start` booted the base image instead of its overlay, and
 
 ## Fairness rules baked in
 
-- one `K8S_MINOR` for all seven; identical `VM_CPUS`/`VM_MEMORY`/`VM_DISK`;
-- the same `node_exporter` manifest and version everywhere, ready before the window
+- one `K8S_MINOR` for all eight; identical `VM_CPUS`/`VM_MEMORY`/`VM_DISK`;
+- the same `node_exporter` manifest and version everywhere (kinc: the same image and
+  arguments, started on the VM — see Known limits), ready before the window
   opens — otherwise `collect.sh` refuses to produce a row;
 - Ubuntu base masks `unattended-upgrades`, `apt-daily*` and `motd-news` and removes
   the swapfile; `provision.sh` verifies they stayed off;
@@ -220,7 +229,13 @@ the way: `microos-start` booted the base image instead of its overlay, and
   tap/bridge and a full re-run.
 - **Immutable disk accounting is a trap** (see `FS_MOUNTS` above). Talos has no `/`
   series at all. Sanity-check a row with `bench/vm.sh ssh <distro> df -h`.
-- **CNIs differ** — Flannel (kubeadm, Talos), kube-router (k0s), Canal (RKE2), k3s's
+- **kinc's node-exporter runs on the VM, not in the cluster.** Its kubelet is inside
+  a rootless container, so a hostNetwork/hostPath pod would report the container's
+  network namespace and overlay root, not the VM. The same image runs with the
+  manifest's own arguments under rootful Podman (`--net=host --pid=host`), and the
+  row records `observers.node_exporter_placement`; it is still the only row whose exporter
+  is not a pod.
+- **CNIs differ** — Flannel (kubeadm, Talos), kube-router (k0s), Canal (RKE2), Antrea (kinc), k3s's
   own (k3s, Kairos), the snap's (Canonical). That is part of what "this distribution"
   means, and it is a real variable in CPU/network deltas.
 - **One idle hour is not reproducible to the decimal.** Use `--runs=3` and read the
